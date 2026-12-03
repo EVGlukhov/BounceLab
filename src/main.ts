@@ -130,8 +130,10 @@ function drawScene(
   context.fill();
 }
 
-const physicsModuleUrl = new URL("/wasm/physics.js", window.location.origin)
-  .href;
+const physicsModuleUrl = new URL(
+  "./wasm/physics.js",
+  document.baseURI,
+).href;
 
 const physicsScript = (await import(/* @vite-ignore */ physicsModuleUrl)) as {
   default: PhysicsFactory;

@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run build:wasm",
     "dev": "vite",
-    "build": "vite build",
+    "build:wasm": "emcmake cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build",
+    "build": "npm run build:wasm && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
