@@ -20,3 +20,30 @@ body {
   width: 100%;
   height: 100%;
 }
+
+.controls {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: min(280px, calc(100vw - 32px));
+  padding: 16px;
+  color: #f9fafb;
+  background: rgba(17, 24, 39, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+
+.controls label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.controls input {
+  display: block;
+  width: 100%;
+  accent-color: #22d3ee;
+}
