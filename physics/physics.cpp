@@ -5,20 +5,26 @@ class Ball {
     double getY() const {
       return y_;
     }
+ 
+    bool step(double deltaTime, double gravity, double floorY, double restitution) {
+      bool collided = false;
 
-    void step(double deltaTime, double gravity, double floorY, double restitution) {
       velocityY_ += gravity * deltaTime;
       y_ += velocityY_ * deltaTime;
 
       if (y_ < radius_) {
         y_ = radius_;
         velocityY_ = -velocityY_ * restitution;
+        collided = true;
       }
 
       if (y_ + radius_ > floorY) {
         y_ = floorY - radius_;
         velocityY_ = -velocityY_ * restitution;
+        collided = true;
       }
+
+      return collided;
     }
 
     private:

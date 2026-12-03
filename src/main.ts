@@ -1,4 +1,5 @@
 import "./style.css";
+import { createRangeControl } from "./components/RangeControl";
 
 type PhysicsModule = {
   Ball: new () => {
@@ -7,7 +8,7 @@ type PhysicsModule = {
       gravity: number,
       floorY: number,
       restitution: number,
-    ): void;
+    ): boolean;
     getY(): number;
   };
 };
@@ -20,29 +21,58 @@ if (!app) {
   throw new Error("Element #app was not found.");
 }
 
-app.innerHTML = `
-  <section class="controls">
-    <label for="restitution">
-      Elasticity
-      <output id="restitution-value" for="restitution">0.80</output>
-    </label>
-    <input
-      id="restitution"
-      type="range"
-      min="0"
-      max="1"
-      step="0.05"
-      value="0.8"
-    />
-  </section>
-  <canvas id="scene" aria-label="Physics sandbox canvas"></canvas>
-`;
+const controls = document.createElement("section");
+controls.className = "controls";
 
-const canvas = document.querySelector("#scene");
+const soundButton = document.createElement("button");
+soundButton.type = "button";
+soundButton.textContent = "Enable sound";
+controls.append(soundButton);
 
-if (!(canvas instanceof HTMLCanvasElement)) {
-  throw new Error("Canvas element was not found.");
-}
+let restitution = 0;
+let gravity = 0;
+let audioContext: AudioContext | null = null;
+
+soundButton.addEventListener("click", async () => {
+  audioContext ??= new AudioContext();
+  await audioContext.resume();
+  soundButton.textContent = "Sound enabled";
+  soundButton.disabled = true;
+});
+
+const restitutionControl = createRangeControl(
+  {
+    id: "restitution",
+    label: "Elasticity",
+    min: 0,
+    max: 1,
+    step: 0.05,
+    value: 0.8,
+    precision: 2,
+  },
+  (value) => (restitution = value),
+);
+
+const gravityControl = createRangeControl(
+  {
+    id: "gravity",
+    label: "Gravity",
+    min: 0,
+    max: 2000,
+    step: 50,
+    value: 900,
+    precision: 0,
+  },
+  (value) => (gravity = value),
+);
+
+controls.append(restitutionControl.element, gravityControl.element);
+
+const canvas = document.createElement("canvas");
+canvas.id = "scene";
+canvas.setAttribute("aria-label", "Physics sandbox canvas");
+
+app.replaceChildren(controls, canvas);
 
 const context = canvas.getContext("2d");
 
@@ -50,32 +80,30 @@ if (!context) {
   throw new Error("Canvas 2D is not supported by this browser.");
 }
 
-const restitutionSlider = document.querySelector("#restitution");
+restitution = restitutionControl.getValue();
+gravity = gravityControl.getValue();
 
-if (!(restitutionSlider instanceof HTMLInputElement)) {
-  throw new Error("Restitution slider was not found");
+function playCollisionSound() {
+  if (!audioContext || audioContext.state !== "running") {
+    return;
+  }
+
+  const time = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+
+  oscillator.type = "triangle";
+  oscillator.frequency.setValueAtTime(180, time);
+  oscillator.frequency.exponentialRampToValueAtTime(70, time + 0.08);
+
+  gain.gain.setValueAtTime(0.12, time);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(time);
+  oscillator.stop(time + 0.08);
 }
-
-const restitutionOutput = document.querySelector("#restitution-value");
-
-if (!(restitutionOutput instanceof HTMLOutputElement)) {
-  throw new Error("Restitution value output was not found.");
-}
-
-let restitution = Number(restitutionSlider.value);
-
-function updateRestitution(
-  restitutionSlider: HTMLInputElement,
-  restitutionOutput: HTMLOutputElement,
-) {
-  restitution = Number(restitutionSlider.value);
-  restitutionOutput.value = restitution.toFixed(2);
-}
-
-restitutionSlider.addEventListener("input", () =>
-  updateRestitution(restitutionSlider, restitutionOutput),
-);
-updateRestitution(restitutionSlider, restitutionOutput);
 
 function drawScene(
   canvas: HTMLCanvasElement,
@@ -119,6 +147,8 @@ function startAnimation(
   let previousTime: number | null = null;
 
   function animate(timestamp: number) {
+    let wasColliding = false;
+
     const deltaTime =
       previousTime === null
         ? 0
@@ -127,8 +157,15 @@ function startAnimation(
     previousTime = timestamp;
 
     const { height } = canvas.getBoundingClientRect();
-    ball.step(deltaTime, 900, height, restitution);
+    const collided = ball.step(deltaTime, gravity, height, restitution);
+
     drawScene(canvas, context, ball.getY());
+
+    if (collided && !wasColliding) {
+      playCollisionSound();
+    }
+
+    wasColliding = collided;
 
     requestAnimationFrame(animate);
   }
